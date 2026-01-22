@@ -1,0 +1,77 @@
+# Render Blueprint - Infrastructure as Code
+# https://render.com/docs/blueprint-spec
+
+services:
+  # Backend API Service
+  - type: web
+    name: medijoints-api
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: apps/api
+    buildCommand: cd ../.. && npm install && npm run build --workspace=packages/shared && npm run build --workspace=apps/api
+    startCommand: node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3001
+      - key: CLIENT_URL
+        fromService:
+          name: medijoints-web
+          type: web
+          property: hostport
+      - key: JWT_SECRET
+        generateValue: true
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: medijoints-db
+          property: user
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: medijoints-db
+          property: host
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: medijoints-db
+          property: database
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: medijoints-db
+          property: password
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: medijoints-db
+          property: port
+
+  # Frontend Web Service (Static Site)
+  - type: web
+    name: medijoints-web
+    runtime: static
+    region: oregon
+    plan: free
+    rootDir: apps/web
+    buildCommand: cd ../.. && npm install && npm run build --workspace=packages/shared && npm run build --workspace=apps/web
+    staticPublishPath: dist
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: public, max-age=31536000
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          name: medijoints-api
+          type: web
+          property: hostport
+
+databases:
+  - name: medijoints-db
+    plan: free
+    region: oregon
+    databaseName: medijoints
+    user: medijoints_user

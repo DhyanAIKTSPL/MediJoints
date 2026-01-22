@@ -1,0 +1,38 @@
+/* Import premium design system first */
+@import './styles/design-system.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900;
+  }
+
+  /* Dark mode default for our premium theme */
+  html {
+    color-scheme: dark;
+  }
+}
+
+@layer utilities {
+
+  /* Text gradient utility */
+  .text-gradient-primary {
+    @apply bg-gradient-to-r from-teal-400 to-amber-400 bg-clip-text text-transparent;
+  }
+
+  /* Glow effects */
+  .glow-teal {
+    box-shadow: 0 0 40px -10px theme('colors.teal.500');
+  }
+
+  .glow-amber {
+    box-shadow: 0 0 40px -10px theme('colors.amber.500');
+  }
+
+  .glow-red {
+    box-shadow: 0 0 40px -10px theme('colors.red.500');
+  }
+}
