@@ -11,7 +11,8 @@ vitest_1.vi.mock('../config/redis', () => ({
 }));
 // Mock socket service
 vitest_1.vi.mock('./socket.service', () => ({
-    broadcastBedUpdate: vitest_1.vi.fn()
+    broadcastBedUpdate: vitest_1.vi.fn(),
+    sendNotification: vitest_1.vi.fn()
 }));
 // Mock database
 const mockQuery = vitest_1.vi.fn();

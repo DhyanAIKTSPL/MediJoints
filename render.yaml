@@ -8,9 +8,8 @@ services:
     runtime: node
     region: oregon
     plan: free
-    rootDir: apps/api
-    buildCommand: cd ../.. && npm install && npm run build --workspace=packages/shared && npm run build --workspace=apps/api
-    startCommand: node dist/server.js
+    buildCommand: npm install && npm run build:api
+    startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -56,9 +55,8 @@ services:
     runtime: static
     region: oregon
     plan: free
-    rootDir: apps/web
-    buildCommand: cd ../.. && npm install && npm run build --workspace=packages/shared && npm run build --workspace=apps/web
-    staticPublishPath: dist
+    buildCommand: npm install && npm run build:web
+    staticPublishPath: apps/web/dist
     headers:
       - path: /*
         name: Cache-Control
