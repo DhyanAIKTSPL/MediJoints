@@ -11,7 +11,8 @@ vi.mock('../config/redis', () => ({
 
 // Mock socket service
 vi.mock('./socket.service', () => ({
-    broadcastBedUpdate: vi.fn()
+    broadcastBedUpdate: vi.fn(),
+    sendNotification: vi.fn()
 }));
 
 // Mock database
