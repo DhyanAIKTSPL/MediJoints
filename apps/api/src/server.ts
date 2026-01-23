@@ -48,6 +48,124 @@ app.get('/health', (_, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Root endpoint
+app.get('/', (_, res) => {
+    res.json({
+        name: 'MediJoints API',
+        version: '1.0.0',
+        health: '/health',
+        docs: 'API endpoints: /api/auth, /api/hospitals, /api/reservations, /api/sos, /api/admin'
+    });
+});
+
+// Migration endpoint (run once to setup database)
+app.get('/api/migrate', async (req, res) => {
+    const secret = req.query.secret;
+    if (secret !== process.env.JWT_SECRET && secret !== 'setup-medijoints-db') {
+        return res.status(401).json({ error: 'Unauthorized. Add ?secret=setup-medijoints-db' });
+    }
+
+    try {
+        const { query } = await import('./config/db');
+        const bcrypt = await import('bcryptjs');
+
+        // Drop and create tables
+        await query(`
+            DROP TABLE IF EXISTS notifications CASCADE;
+            DROP TABLE IF EXISTS sos_alerts CASCADE;
+            DROP TABLE IF EXISTS reservations CASCADE;
+            DROP TABLE IF EXISTS beds CASCADE;
+            DROP TABLE IF EXISTS hospitals CASCADE;
+            DROP TABLE IF EXISTS users CASCADE;
+        `);
+
+        await query(`
+            CREATE TABLE IF NOT EXISTS users (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                email VARCHAR(255) UNIQUE NOT NULL,
+                password_hash VARCHAR(255) NOT NULL,
+                role VARCHAR(50) DEFAULT 'CUSTOMER',
+                name VARCHAR(255) NOT NULL,
+                phone VARCHAR(50),
+                is_active BOOLEAN DEFAULT true,
+                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS hospitals (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                name VARCHAR(255) NOT NULL,
+                email VARCHAR(255),
+                phone VARCHAR(50),
+                address TEXT,
+                location_lat DECIMAL(10, 7),
+                location_lng DECIMAL(10, 7),
+                license_number VARCHAR(100),
+                specializations TEXT[],
+                status VARCHAR(50) DEFAULT 'pending',
+                rating DECIMAL(2, 1) DEFAULT 0,
+                owner_id UUID REFERENCES users(id),
+                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS beds (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                hospital_id UUID REFERENCES hospitals(id) ON DELETE CASCADE,
+                type VARCHAR(50) NOT NULL,
+                total_count INTEGER DEFAULT 0,
+                available_count INTEGER DEFAULT 0,
+                price_per_day DECIMAL(10, 2) DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS reservations (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                customer_id UUID REFERENCES users(id),
+                hospital_id UUID REFERENCES hospitals(id),
+                bed_type VARCHAR(50) NOT NULL,
+                status VARCHAR(50) DEFAULT 'pending',
+                patient_name VARCHAR(255),
+                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS sos_alerts (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                customer_id UUID REFERENCES users(id),
+                location_lat DECIMAL(10, 7),
+                location_lng DECIMAL(10, 7),
+                status VARCHAR(50) DEFAULT 'active',
+                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS notifications (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id UUID REFERENCES users(id),
+                type VARCHAR(100) NOT NULL,
+                title VARCHAR(255) NOT NULL,
+                message TEXT,
+                is_read BOOLEAN DEFAULT false,
+                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
+
+        // Seed users
+        const adminHash = await bcrypt.hash('admin123', 10);
+        const userHash = await bcrypt.hash('password123', 10);
+
+        await query(`INSERT INTO users (email, password_hash, role, name, phone) VALUES ($1, $2, $3, $4, $5)`,
+            ['admin@medijoints.com', adminHash, 'ADMIN', 'System Admin', '+91-9999999999']);
+        await query(`INSERT INTO users (email, password_hash, role, name, phone) VALUES ($1, $2, $3, $4, $5)`,
+            ['customer@test.com', userHash, 'CUSTOMER', 'Test Customer', '+91-8888888888']);
+        await query(`INSERT INTO users (email, password_hash, role, name, phone) VALUES ($1, $2, $3, $4, $5)`,
+            ['hospital@test.com', userHash, 'HOSPITAL', 'Hospital Admin', '+91-7777777777']);
+
+        res.json({
+            success: true,
+            message: 'Database migrated and seeded!',
+            credentials: {
+                admin: 'admin@medijoints.com / admin123',
+                customer: 'customer@test.com / password123',
+                hospital: 'hospital@test.com / password123'
+            }
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: 'Migration failed', details: error.message });
+    }
+});
+
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/hospitals', hospitalRoutes);
