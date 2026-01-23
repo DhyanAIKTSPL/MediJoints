@@ -28,9 +28,17 @@ const io = new socket_io_1.Server(httpServer, {
 exports.io = io;
 // Initialize socket service
 (0, socket_service_1.initSocketService)(io);
+// CORS Configuration - allow frontend domains
+const allowedOrigins = [
+    process.env.CLIENT_URL || '',
+    'https://medijoints-jwhs.onrender.com',
+    'https://medijoints.onrender.com',
+    'http://localhost:5173',
+    'http://localhost:3000'
+].filter((origin) => Boolean(origin));
 // Middleware
 app.use((0, cors_1.default)({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: allowedOrigins,
     credentials: true
 }));
 app.use(express_1.default.json());
