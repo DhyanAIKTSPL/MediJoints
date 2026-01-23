@@ -162,7 +162,13 @@ app.get('/api/migrate', async (req, res) => {
             }
         });
     } catch (error: any) {
-        res.status(500).json({ error: 'Migration failed', details: error.message });
+        console.error('Migration error:', error);
+        res.status(500).json({
+            error: 'Migration failed',
+            details: error.message || 'Unknown error',
+            stack: error.stack?.split('\n').slice(0, 3),
+            code: error.code
+        });
     }
 });
 
