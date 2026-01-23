@@ -58,6 +58,47 @@ app.get('/', (_, res) => {
     });
 });
 
+// Database connection test endpoint (for debugging)
+app.get('/api/db-test', async (req, res) => {
+    const secret = req.query.secret;
+    if (secret !== 'setup-medijoints-db') {
+        return res.status(401).json({ error: 'Add ?secret=setup-medijoints-db' });
+    }
+
+    const dbUrl = process.env.DATABASE_URL || 'NOT SET';
+    const maskedUrl = dbUrl.replace(/:[^:@]+@/, ':****@'); // Hide password
+
+    try {
+        const { Pool } = await import('pg');
+        const pool = new Pool({
+            connectionString: dbUrl,
+            ssl: { rejectUnauthorized: false },
+            connectionTimeoutMillis: 10000
+        });
+
+        const result = await pool.query('SELECT NOW() as time, current_database() as db');
+        await pool.end();
+
+        res.json({
+            success: true,
+            database_url: maskedUrl,
+            connection: 'OK',
+            server_time: result.rows[0].time,
+            database_name: result.rows[0].db
+        });
+    } catch (error: any) {
+        res.status(500).json({
+            success: false,
+            database_url: maskedUrl,
+            error: error.message,
+            code: error.code,
+            hint: dbUrl === 'NOT SET'
+                ? 'DATABASE_URL environment variable is not set!'
+                : 'Check if DATABASE_URL is the External URL (not Internal)'
+        });
+    }
+});
+
 // Migration endpoint (run once to setup database)
 app.get('/api/migrate', async (req, res) => {
     const secret = req.query.secret;
